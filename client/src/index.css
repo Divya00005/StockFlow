@@ -28,3 +28,22 @@ body {
   outline: 2px solid #6366f1;
   outline-offset: 2px;
 }
+
+/* ── Chrome Autofill Override ──────────────────────────────── */
+/* Light Mode */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px white inset !important;
+  -webkit-text-fill-color: #0f172a !important; /* text-slate-900 */
+}
+
+/* Dark Mode */
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px #0f172a inset !important; /* bg-slate-900 */
+  -webkit-text-fill-color: #f1f5f9 !important; /* text-slate-100 */
+}
