@@ -1,0 +1,158 @@
+// This is your Prisma schema file.
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Phase 2: User model for JWT authentication
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  businessName String
+  email        String   @unique
+  password     String   // Stores bcrypt hash — never plain text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Phase 3 relation: one User has many Products
+  products Product[]
+
+  // Phase 4 relation: one User has many StockMovements
+  movements StockMovement[]
+
+  // Phase 5 relation: one User has many Orders
+  orders Order[]
+}
+
+// ─────────────────────────────────────────────────────────────
+// Phase 3: Product model for inventory management
+// ─────────────────────────────────────────────────────────────
+
+model Product {
+  id                String   @id @default(cuid())
+  name              String
+  sku               String
+  category          String
+  costPrice         Decimal  @db.Decimal(10, 2)
+  sellingPrice      Decimal  @db.Decimal(10, 2)
+  stock             Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Ownership — every product belongs to exactly one user
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Phase 4 relation: one Product has many StockMovements
+  movements StockMovement[]
+
+  // Phase 5 relation: one Product has many OrderItems
+  // No onDelete cascade: deleting a Product referenced by OrderItems is blocked (RESTRICT)
+  orderItems OrderItem[]
+
+  // Compound unique: same user cannot have two products with the same SKU.
+  // Different users ARE allowed to share the same SKU value.
+  @@unique([userId, sku])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Phase 4: Stock Movement model for inventory auditing
+// ─────────────────────────────────────────────────────────────
+
+enum MovementType {
+  OPENING_STOCK
+  STOCK_IN
+  STOCK_OUT
+  ADJUSTMENT
+}
+
+model StockMovement {
+  id            String       @id @default(cuid())
+  type          MovementType
+  quantity      Int          // Amount changed: positive for in, negative for out/adjustment
+  previousStock Int          // Stock level before movement
+  newStock      Int          // Stock level after movement
+  note          String?      @db.Text
+  createdAt     DateTime     @default(now())
+
+  // Relations
+  productId     String
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Phase 5: Order Management
+// ─────────────────────────────────────────────────────────────
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PICKED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  orderNumber   String
+  customerName  String
+  customerEmail String?
+  customerPhone String?
+  status        OrderStatus @default(PLACED)
+  subtotal      Decimal     @db.Decimal(10, 2)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Ownership — every order belongs to exactly one user/business
+  userId String
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One Order has many OrderItems
+  items  OrderItem[]
+
+  // Compound unique: same user cannot have two orders with the same orderNumber.
+  // Different users/businesses may share order numbers.
+  @@unique([userId, orderNumber])
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2) // Snapshot of Product.sellingPrice at order creation time
+  lineTotal Decimal @db.Decimal(10, 2) // unitPrice × quantity — historical, never recalculated
+
+  // Belongs to one Order — cascade delete: removing an order removes its items
+  orderId String
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  // Belongs to one Product — NO cascade delete.
+  // This RESTRICTS product deletion when the product is referenced by historical orders.
+  // Ensures order history stays readable.
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
