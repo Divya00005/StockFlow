@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
 // ─── Home Page ────────────────────────────────────────────────
-// Temporary Phase 2 home page.
 // Displays the StockFlow brand and links to Register / Login.
 // The real animated landing page is planned for a later phase.
 
@@ -48,10 +47,7 @@ export default function HomePage() {
         )}
       </div>
 
-      {/* Phase label */}
-      <p className="mt-16 text-xs text-gray-700 uppercase tracking-widest">
-        Phase 2 — Authentication
-      </p>
+
     </div>
   );
 }
